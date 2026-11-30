@@ -2,14 +2,17 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
+  Activity,
   ArrowRight,
   Bot,
   ChevronRight,
   CircleAlert,
   CircleCheck,
   DatabaseBackup,
+  Funnel,
   Hourglass,
   Lightbulb,
+  MessageSquareReply,
   ShoppingCart,
   TrendingUp,
   TriangleAlert,
@@ -17,10 +20,13 @@ import {
 } from 'lucide-react';
 import {
   SEED_INSIGHTS,
+  insightFromApi,
   type Insight,
   type InsightIcon,
   type InsightTone,
 } from '@/constants/adminInsights';
+import { useAdminQuery } from '@/hooks/useAdminQuery';
+import type { ApiInsights } from '@/types/adminLive';
 import { cn } from '@/utils/cn';
 import { Button } from '@/components/ui/Button';
 
@@ -72,7 +78,12 @@ const ICON: Record<InsightIcon, LucideIcon> = {
   checkout: ShoppingCart,
   traffic: TrendingUp,
   backup: DatabaseBackup,
+  health: Activity,
+  funnel: Funnel,
+  replies: MessageSquareReply,
 };
+
+const REFRESH_MS = 5 * 60_000;
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -86,7 +97,10 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-export function InsightsCard({ insights = SEED_INSIGHTS }: { insights?: Insight[] }) {
+/** Signed in to a real server the card shows what GET /api/admin/insights says, refreshed every five minutes; the demo shows samples. */
+export function InsightsCard({ insights: given }: { insights?: Insight[] }) {
+  const q = useAdminQuery<ApiInsights>('/api/admin/insights', { refreshMs: REFRESH_MS });
+  const insights = given ?? (q.live ? (q.data?.insights ?? []).map(insightFromApi) : SEED_INSIGHTS);
   const reduced = usePrefersReducedMotion();
   const [held, setHeld] = useState(false);
   const [index, setIndex] = useState(0);

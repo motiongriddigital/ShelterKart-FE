@@ -2,6 +2,7 @@
 import { useEffect, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import type { AdminQuery } from '@/hooks/useAdminQuery';
 import { adminErrorMessage } from '@/services/adminPeople';
 import { useConsoleData } from '@/store/consoleData';
 import { useGeoData } from '@/store/geoData';
@@ -49,6 +50,29 @@ export function useLiveGate(title: string, icon: LucideIcon): ReactNode | null {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * For a screen fed by useAdminQuery: while the first answer is on its way, or when it failed, this is what the body shows.
+ * Null once there is data to draw (and always in the demo).
+ */
+export function QueryNotice({ q }: { q: AdminQuery<unknown> }): ReactNode | null {
+  if (!q.live || (q.data !== null && q.status !== 'error')) return null;
+  if (q.status === 'error')
+    return (
+      <div role="alert" className="card-surface p-5">
+        <p className="text-sm font-medium">Could not load this from the server.</p>
+        <p className="mt-1 text-ui text-muted-foreground">{q.error}</p>
+        <button className={`${btn} mt-3`} onClick={q.reload}>
+          Try again
+        </button>
+      </div>
+    );
+  return (
+    <p role="status" className="text-ui text-muted-foreground">
+      Loading from the server…
+    </p>
   );
 }
 

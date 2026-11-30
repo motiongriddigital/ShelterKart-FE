@@ -1,5 +1,16 @@
+import type { ApiInsight } from '@/types/adminLive';
+
 export type InsightTone = 'critical' | 'warning' | 'good' | 'info';
-export type InsightIcon = 'disputes' | 'held' | 'engine' | 'checkout' | 'traffic' | 'backup';
+export type InsightIcon =
+  | 'disputes'
+  | 'held'
+  | 'engine'
+  | 'checkout'
+  | 'traffic'
+  | 'backup'
+  | 'health'
+  | 'funnel'
+  | 'replies';
 
 export type Insight = {
   id: string;
@@ -58,3 +69,71 @@ export const SEED_INSIGHTS: Insight[] = [
     href: '/admin/settings/backup-schedule',
   },
 ];
+
+/** Where each page the server names lives in the console, and how the card words it. */
+const PAGES: Record<string, { title: string; icon?: InsightIcon; action: string; href: string }> = {
+  backups: {
+    title: 'Backups',
+    icon: 'backup',
+    action: 'Backup schedule',
+    href: '/admin/settings/backup-schedule',
+  },
+  health: {
+    title: 'Health and errors',
+    icon: 'health',
+    action: 'Open health',
+    href: '/admin/health',
+  },
+  sales: { title: 'Sales', icon: 'checkout', action: 'Open sales', href: '/admin/sales' },
+  'ai-engine': {
+    title: 'AI engine',
+    icon: 'engine',
+    action: 'See the AI engine',
+    href: '/admin/ai-engine',
+  },
+  disputes: {
+    title: 'Reports of inaccuracy',
+    icon: 'disputes',
+    action: 'Review them',
+    href: '/admin',
+  },
+  replies: {
+    title: 'Developer replies',
+    icon: 'replies',
+    action: 'Open the queue',
+    href: '/admin',
+  },
+  funnel: {
+    title: 'Free vs premium',
+    icon: 'funnel',
+    action: 'See the funnel',
+    href: '/admin/freemium',
+  },
+  traffic: {
+    title: 'Website traffic',
+    icon: 'traffic',
+    action: 'See traffic',
+    href: '/admin/traffic',
+  },
+  overview: { title: 'Everything looks normal', action: 'Dashboard', href: '/admin' },
+};
+const TONES: Record<ApiInsight['tone'], InsightTone> = {
+  bad: 'critical',
+  warn: 'warning',
+  info: 'info',
+  good: 'good',
+};
+
+/** An insight from GET /api/admin/insights in the card's shape: the server's sentence is the body, the page names it. */
+export function insightFromApi(x: ApiInsight): Insight {
+  const page = PAGES[x.page] ?? PAGES.overview;
+  return {
+    id: x.id,
+    tone: TONES[x.tone] ?? 'info',
+    icon: page.icon ?? 'health',
+    title: page.title,
+    body: x.text,
+    action: page.action,
+    href: page.href,
+  };
+}
