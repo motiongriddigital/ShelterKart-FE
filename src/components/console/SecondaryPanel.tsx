@@ -2,18 +2,34 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { type PanelConfig, type PanelItem } from '@/constants/adminPanels';
 import { useConsoleData } from '@/store/consoleData';
 import { useGeoData } from '@/store/geoData';
 import { cn } from '@/utils/cn';
+import { ago } from './kit/Panel';
 import { Input } from './ui/input';
 
 export function SecondaryPanel({ base, panel }: { base: string; panel: PanelConfig }) {
   const pathname = usePathname();
   const [q, setQ] = useState('');
   const users = useConsoleData((s) => s.users);
+  const details = useConsoleData((s) => s.details);
+  const peopleLive = useConsoleData((s) => s.live);
+  const peopleStatus = useConsoleData((s) => s.status);
+  const loadPeople = useConsoleData((s) => s.load);
   const stats = useGeoData((s) => s.stats);
+  const geoLive = useGeoData((s) => s.live);
+  const geoStatus = useGeoData((s) => s.status);
+  const loadGeo = useGeoData((s) => s.load);
+
+  // Signed in to a real server, the lists below are the server's: load them here, so a deep link fills the list too.
+  useEffect(() => {
+    if (base === '/admin/users' && peopleLive && peopleStatus === 'idle') void loadPeople();
+  }, [base, peopleLive, peopleStatus, loadPeople]);
+  useEffect(() => {
+    if (base === '/admin/map' && geoLive && geoStatus === 'idle') void loadGeo();
+  }, [base, geoLive, geoStatus, loadGeo]);
   const first = panel.groups[0]?.items[0]?.slug;
   const current = pathname.startsWith(`${base}/`)
     ? pathname.slice(base.length + 1).split('/')[0]
@@ -30,7 +46,16 @@ export function SecondaryPanel({ base, panel }: { base: string; panel: PanelConf
                   items: users.map((u): PanelItem => ({
                     slug: u.id,
                     label: u.email,
-                    meta: `${u.country.toUpperCase()} · ${u.purchases.length ? `${u.purchases.length} bought` : 'free'}`,
+                    // The user list does not carry purchases; until a user's page has been opened, say when they were last seen.
+                    meta: `${u.country.toUpperCase() || '—'} · ${
+                      !peopleLive || details[u.id] === 'ready'
+                        ? u.purchases.length
+                          ? `${u.purchases.length} bought`
+                          : 'free'
+                        : u.lastLoginAt
+                          ? `seen ${ago(u.lastLoginAt, Date.now())}`
+                          : 'never signed in'
+                    }`,
                     flag: u.disabled ? 'ban' : undefined,
                   })),
                 }
@@ -59,7 +84,7 @@ export function SecondaryPanel({ base, panel }: { base: string; panel: PanelConf
         items: g.items.filter((i) => `${i.label} ${i.meta ?? ''}`.toLowerCase().includes(t)),
       }))
       .filter((g) => g.items.length);
-  }, [panel, q, base, users, stats]);
+  }, [panel, q, base, users, stats, details, peopleLive]);
 
   return (
     <nav

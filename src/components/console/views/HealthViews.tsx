@@ -9,25 +9,134 @@ import {
   SEED_ERRORS,
   SEED_FAILED_JOBS,
   SEED_REGISTERS,
+  type DeliveryChannel,
   type ErrorEntry,
+  type FailedJob,
   type Level,
-  type Register,
 } from '@/constants/adminSeedHealth';
+import { useAdminQuery } from '@/hooks/useAdminQuery';
+import { adminErrorMessage, authed } from '@/services/adminPeople';
+import type {
+  ApiDelivery,
+  ApiErrorEntry,
+  ApiErrorSummary,
+  ApiErrors,
+  ApiFailedJob,
+  ApiFailedJobs,
+  ApiRegisterHistory,
+  ApiSourceHealth,
+} from '@/types/adminLive';
 import { cn } from '@/utils/cn';
 import { PageHeader } from '../PageHeader';
 import { StackedBars } from '../kit/StackedBars';
 import { Badge, Panel, Stat, ago, btn, input, rowCls, tableWrap, td, th, when } from '../kit/Panel';
 import { Button } from '@/components/ui/Button';
 import { Input } from '../ui/input';
+import { QueryNotice } from './LiveGate';
 
 const LEVEL_TONE = { error: 'bad', warn: 'warn', info: 'mute' } as const;
-const STATE_TONE = {
+const STATE_TONE: Record<string, 'good' | 'warn' | 'bad' | 'mute'> = {
   healthy: 'good',
   degraded: 'warn',
   down: 'bad',
   unconfirmed: 'warn',
   skipped: 'mute',
-} as const;
+};
+const REFRESH_MS = 60_000;
+
+/** One register row, the same for the demo and a real server. */
+type RegisterRow = {
+  code: string;
+  label: string;
+  state: string;
+  note: string;
+  failures: number;
+  lastOkAt: string | null;
+  checkedAt: string | null;
+  /** Demo: slowest 5% of answers in ms. Live: share of healthy checks over 30 days. */
+  p95ms?: number;
+  uptime?: number | null;
+};
+
+const clockOf = (live: boolean) => (live ? Date.now() : undefined);
+const hourLabel = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+function liveRegisters(h: ApiSourceHealth, history: ApiRegisterHistory | null): RegisterRow[] {
+  const uptime = new Map(history?.registers.map((r) => [r.market, r.uptime]) ?? []);
+  return h.markets.map((m) => ({
+    code: m.market,
+    label: m.label,
+    state: m.state,
+    note: m.reason || m.detail || (m.checkedAt ? 'Answers normally.' : 'Not checked yet.'),
+    failures: m.consecutiveFailures,
+    lastOkAt: m.lastOkAt,
+    checkedAt: m.checkedAt,
+    uptime: uptime.get(m.market) ?? null,
+  }));
+}
+
+const liveError = (e: ApiErrorEntry): ErrorEntry => ({
+  id: String(e.id),
+  level: e.level,
+  source: e.source,
+  message: e.message,
+  detail: e.detail ?? '',
+  count: e.count,
+  firstAt: e.firstAt,
+  lastAt: e.lastAt,
+});
+
+type JobRow = FailedJob & { retryable: boolean; attemptsKnown: boolean };
+const liveJob = (j: ApiFailedJob): JobRow => ({
+  id: j.id,
+  kind:
+    j.kind === 'report'
+      ? 'Paid report'
+      : `Delivery by ${j.channel === 'whatsapp' ? 'WhatsApp' : 'e-mail'}`,
+  ref: j.ref,
+  reason: j.reason || 'No reason was recorded.',
+  attempts: j.attempts ?? 0,
+  attemptsKnown: j.attempts != null,
+  failedAt: j.failedAt ?? '',
+  retryable: j.retryable,
+});
+
+/** The delivery log keeps the last 50 attempts, so on a real server the numbers are about those. */
+function liveDelivery(d: ApiDelivery): (DeliveryChannel & { configured: boolean })[] {
+  const newest = [...d.recent].sort((a, b) => b.at.localeCompare(a.at));
+  const of = (channel: 'email' | 'whatsapp') => newest.filter((r) => r.channel === channel);
+  const channel = (
+    name: string,
+    provider: string,
+    configured: boolean,
+    rows: ApiDelivery['recent'],
+  ) => ({
+    channel: name,
+    provider,
+    configured,
+    sent: rows.filter((r) => r.ok).length,
+    failed: rows.filter((r) => !r.ok).length,
+    avgSeconds: 0,
+    last: rows.slice(0, 8).map((r) => ({
+      at: r.at,
+      to: r.to ?? '—',
+      ok: r.ok,
+      note: r.ok
+        ? `Report ${r.ref}${r.attempt > 1 ? `, attempt ${r.attempt}` : ''}`
+        : (r.error ?? 'Not sent'),
+    })),
+  });
+  return [
+    channel(
+      'E-mail',
+      d.email ? d.email[0].toUpperCase() + d.email.slice(1) : 'No provider set',
+      !!d.email,
+      of('email'),
+    ),
+    channel('WhatsApp', d.whatsapp ? 'Meta Cloud API' : 'Not set up', d.whatsapp, of('whatsapp')),
+  ];
+}
 
 function Shell({
   title,
@@ -49,13 +158,43 @@ function Shell({
 }
 
 export function HealthOverview() {
-  const total24 = ERROR_SERIES.reduce((s, r) => s + r.errors, 0);
-  const warn24 = ERROR_SERIES.reduce((s, r) => s + r.warnings, 0);
-  const watched = SEED_REGISTERS.filter((r) => r.state !== 'skipped');
+  const summary = useAdminQuery<ApiErrorSummary>('/api/admin/errors/summary', {
+    refreshMs: REFRESH_MS,
+  });
+  const health = useAdminQuery<ApiSourceHealth>('/api/admin/source-health', {
+    refreshMs: REFRESH_MS,
+  });
+  const jobs = useAdminQuery<ApiFailedJobs>('/api/admin/jobs/failed', { refreshMs: REFRESH_MS });
+  const delivery = useAdminQuery<ApiDelivery>('/api/admin/delivery', { refreshMs: REFRESH_MS });
+  const recent = useAdminQuery<ApiErrors>('/api/admin/errors?limit=20', {
+    refreshMs: REFRESH_MS,
+  });
+  const live = summary.live;
+  const clock = clockOf(live);
+  const waiting = [summary, health, jobs, delivery, recent].find(
+    (q) => q.status === 'error' || q.data === null,
+  );
+
+  if (live && waiting)
+    return (
+      <Shell title="Health and errors">
+        <QueryNotice q={waiting} />
+      </Shell>
+    );
+
+  const series = live
+    ? summary.data!.series.map((r) => ({ label: hourLabel(r.hour), a: r.errors, b: r.warnings }))
+    : ERROR_SERIES.map((r) => ({ label: r.hour, a: r.errors, b: r.warnings }));
+  const total24 = series.reduce((s, r) => s + r.a, 0);
+  const warn24 = series.reduce((s, r) => s + r.b, 0);
+  const registers: RegisterRow[] = live ? liveRegisters(health.data!, null) : SEED_REGISTERS;
+  const watched = registers.filter((r) => r.state !== 'skipped');
   const healthy = watched.filter((r) => r.state === 'healthy').length;
-  const email = SEED_DELIVERY[0];
-  const rate = (100 * (email.sent - email.failed)) / email.sent;
-  const incidents = [...SEED_ERRORS]
+  const failedJobs = live ? jobs.data!.total : SEED_FAILED_JOBS.length;
+  const email = live ? liveDelivery(delivery.data!)[0] : SEED_DELIVERY[0];
+  const tried = email.sent + email.failed;
+  const rate = tried ? (100 * email.sent) / tried : null;
+  const incidents = (live ? recent.data!.errors.map(liveError) : [...SEED_ERRORS])
     .filter((e) => e.level !== 'info')
     .sort((a, b) => b.lastAt.localeCompare(a.lastAt))
     .slice(0, 4);
@@ -67,7 +206,13 @@ export function HealthOverview() {
           label="Registers healthy"
           value={`${healthy} of ${watched.length}`}
           sub={`${watched.filter((r) => r.state === 'down').length} down, ${watched.filter((r) => r.state === 'degraded').length} slow`}
-          tone={watched.some((r) => r.state === 'down') ? 'bad' : 'good'}
+          tone={
+            watched.some((r) => r.state === 'down')
+              ? 'bad'
+              : healthy && healthy === watched.length
+                ? 'good'
+                : undefined
+          }
         />
         <Stat
           label="Errors, last 24 hours"
@@ -77,15 +222,15 @@ export function HealthOverview() {
         />
         <Stat
           label="Failed jobs"
-          value={SEED_FAILED_JOBS.length}
+          value={failedJobs}
           sub="Waiting for a person"
-          tone={SEED_FAILED_JOBS.length ? 'warn' : 'good'}
+          tone={failedJobs ? 'warn' : 'good'}
         />
         <Stat
-          label="E-mail delivered"
-          value={`${rate.toFixed(1)}%`}
-          sub={`${email.sent} sent, ${email.failed} failed`}
-          tone={rate < 97 ? 'warn' : 'good'}
+          label={live ? 'E-mail delivered, last attempts' : 'E-mail delivered'}
+          value={rate == null ? '—' : `${rate.toFixed(1)}%`}
+          sub={tried ? `${email.sent} sent, ${email.failed} failed` : 'Nothing sent yet'}
+          tone={rate == null ? undefined : rate < 97 ? 'warn' : 'good'}
         />
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
@@ -94,12 +239,7 @@ export function HealthOverview() {
           title="Errors and warnings by hour"
           sub="The last 24 hours. Hover a bar for its hour."
         >
-          <StackedBars
-            rows={ERROR_SERIES.map((r) => ({ label: r.hour, a: r.errors, b: r.warnings }))}
-            aLabel="Errors"
-            bLabel="Warnings"
-            height={210}
-          />
+          <StackedBars rows={series} aLabel="Errors" bLabel="Warnings" height={210} />
         </Panel>
         <Panel title="Recent incidents" sub="Errors and warnings, newest first." flush>
           <ul>
@@ -109,13 +249,16 @@ export function HealthOverview() {
                   <Badge tone={LEVEL_TONE[e.level]}>{e.level}</Badge>
                   <span className="fact truncate text-xs text-muted-foreground">{e.source}</span>
                   <span className="tabular ml-auto text-xs text-muted-foreground">
-                    {ago(e.lastAt)}
+                    {ago(e.lastAt, clock)}
                   </span>
                 </div>
                 <p className="mt-1">{e.message}</p>
               </li>
             ))}
           </ul>
+          {!incidents.length && (
+            <p className="px-5 pb-5 text-ui text-muted-foreground">No errors or warnings.</p>
+          )}
         </Panel>
       </div>
     </Shell>
@@ -123,12 +266,33 @@ export function HealthOverview() {
 }
 
 export function RegistersView() {
-  const [rows, setRows] = useState<Register[]>(SEED_REGISTERS);
+  const health = useAdminQuery<ApiSourceHealth>('/api/admin/source-health');
+  const history = useAdminQuery<ApiRegisterHistory>('/api/admin/health/registers/history?days=30');
+  const live = health.live;
+  const clock = clockOf(live);
+  const [demoRows, setDemoRows] = useState<RegisterRow[]>(SEED_REGISTERS);
   const [busy, setBusy] = useState(false);
+  const rows = live && health.data ? liveRegisters(health.data, history.data) : demoRows;
+
   const check = () => {
     setBusy(true);
+    if (live) {
+      authed('/api/admin/source-health/run', { method: 'POST' }).then(
+        () => {
+          setBusy(false);
+          health.reload();
+          history.reload();
+          toast.success('Checked every register that has a connector');
+        },
+        (e: unknown) => {
+          setBusy(false);
+          toast.error(adminErrorMessage(e));
+        },
+      );
+      return;
+    }
     setTimeout(() => {
-      setRows((r) =>
+      setDemoRows((r) =>
         r.map((x) =>
           x.state === 'skipped'
             ? x
@@ -149,44 +313,60 @@ export function RegistersView() {
         </Button>
       }
     >
-      <Panel
-        title="Register health"
-        sub="Checked every night, and whenever you press Check now. A register that is down is switched to research-only."
-        flush
-      >
-        <div className={tableWrap}>
-          <table className="w-full">
-            <thead>
-              <tr>
-                <th className={th}>Market</th>
-                <th className={th}>State</th>
-                <th className={th}>What we see</th>
-                <th className={`${th} text-right`}>Slowest 5%</th>
-                <th className={th}>Last answered</th>
-                <th className={th}>Checked</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.code} className={rowCls}>
-                  <td className={`${td} font-medium`}>{r.label}</td>
-                  <td className={td}>
-                    <Badge tone={STATE_TONE[r.state]}>{r.state}</Badge>
-                  </td>
-                  <td className={`${td} max-w-xs text-muted-foreground`}>{r.note}</td>
-                  <td className={`${td} tabular text-right`}>
-                    {r.p95ms ? `${(r.p95ms / 1000).toFixed(1)} s` : '—'}
-                  </td>
-                  <td className={`${td} tabular whitespace-nowrap`}>
-                    {r.lastOkAt ? ago(r.lastOkAt) : 'never'}
-                  </td>
-                  <td className={`${td} tabular whitespace-nowrap`}>{ago(r.checkedAt)}</td>
+      <QueryNotice q={health} />
+      {(!live || health.data) && (
+        <Panel
+          title="Register health"
+          sub="Checked every night, and whenever you press Check now. A register that is down is switched to research-only."
+          flush
+        >
+          <div className={tableWrap}>
+            <table className="w-full">
+              <thead>
+                <tr>
+                  <th className={th}>Market</th>
+                  <th className={th}>State</th>
+                  <th className={th}>What we see</th>
+                  <th className={`${th} text-right`}>{live ? 'Healthy, 30 days' : 'Slowest 5%'}</th>
+                  <th className={th}>Last answered</th>
+                  <th className={th}>Checked</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.code} className={rowCls}>
+                    <td className={`${td} font-medium`}>{r.label}</td>
+                    <td className={td}>
+                      <Badge tone={STATE_TONE[r.state] ?? 'mute'}>
+                        {r.state.replace('_', ' ')}
+                      </Badge>
+                    </td>
+                    <td className={`${td} max-w-xs text-muted-foreground`}>
+                      {r.note}
+                      {r.failures > 1 && ` ${r.failures} failures in a row.`}
+                    </td>
+                    <td className={`${td} tabular text-right`}>
+                      {live
+                        ? r.uptime == null
+                          ? '—'
+                          : `${(r.uptime * 100).toFixed(1)}%`
+                        : r.p95ms
+                          ? `${(r.p95ms / 1000).toFixed(1)} s`
+                          : '—'}
+                    </td>
+                    <td className={`${td} tabular whitespace-nowrap`}>
+                      {r.lastOkAt ? ago(r.lastOkAt, clock) : 'never'}
+                    </td>
+                    <td className={`${td} tabular whitespace-nowrap`}>
+                      {r.checkedAt ? ago(r.checkedAt, clock) : 'never'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
     </Shell>
   );
 }
@@ -195,16 +375,27 @@ export function ErrorLogView() {
   const [level, setLevel] = useState<'all' | Level>('all');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const term = q.trim().slice(0, 80);
+  const params = new URLSearchParams({ limit: '200' });
+  if (level !== 'all') params.set('level', level);
+  if (term) params.set('q', term);
+  const errors = useAdminQuery<ApiErrors>(`/api/admin/errors?${params}`, {
+    refreshMs: REFRESH_MS,
+  });
+  const live = errors.live;
+  const clock = clockOf(live);
   const rows = useMemo(() => {
-    const t = q.trim().toLowerCase();
+    if (live) return (errors.data?.errors ?? []).map(liveError);
+    const t = term.toLowerCase();
     return SEED_ERRORS.filter(
       (e: ErrorEntry) =>
         (level === 'all' || e.level === level) &&
         (!t || `${e.source} ${e.message} ${e.detail}`.toLowerCase().includes(t)),
     ).sort((a, b) => b.lastAt.localeCompare(a.lastAt));
-  }, [level, q]);
+  }, [live, errors.data, level, term]);
   return (
     <Shell title="Error log">
+      <QueryNotice q={errors} />
       <Panel
         title="Everything that went wrong"
         sub="Grouped by message. Open a row for the detail. Personal data is never written here."
@@ -269,13 +460,13 @@ export function ErrorLogView() {
                   <td className={`${td} fact text-xs`}>{e.source}</td>
                   <td className={td}>{e.message}</td>
                   <td className={`${td} tabular text-right`}>{e.count}</td>
-                  <td className={`${td} tabular whitespace-nowrap`}>{ago(e.lastAt)}</td>
+                  <td className={`${td} tabular whitespace-nowrap`}>{ago(e.lastAt, clock)}</td>
                 </tr>,
                 open === e.id && (
                   <tr key={`${e.id}-d`} className="bg-muted/40">
                     <td />
                     <td colSpan={5} className="px-3 pb-3 pt-1 text-ui">
-                      <p className="text-muted-foreground">{e.detail}</p>
+                      <p className="text-muted-foreground">{e.detail || 'No detail recorded.'}</p>
                       <p className="tabular mt-1 text-xs text-muted-foreground">
                         First seen {when(e.firstAt)}, last seen {when(e.lastAt)}.
                       </p>
@@ -285,7 +476,7 @@ export function ErrorLogView() {
               ])}
             </tbody>
           </table>
-          {!rows.length && (
+          {!rows.length && (!live || errors.status === 'ready') && (
             <p className="px-5 pb-5 text-ui text-muted-foreground">Nothing matches.</p>
           )}
         </div>
@@ -295,77 +486,130 @@ export function ErrorLogView() {
 }
 
 export function FailedJobsView() {
-  const [jobs, setJobs] = useState(SEED_FAILED_JOBS);
+  const failed = useAdminQuery<ApiFailedJobs>('/api/admin/jobs/failed', {
+    refreshMs: REFRESH_MS,
+  });
+  const live = failed.live;
+  const clock = clockOf(live);
+  const [demoJobs, setDemoJobs] = useState<JobRow[]>(() =>
+    SEED_FAILED_JOBS.map((j) => ({ ...j, retryable: true, attemptsKnown: true })),
+  );
+  const [busy, setBusy] = useState<string | null>(null);
+  const jobs = live ? (failed.data?.jobs ?? []).map(liveJob) : demoJobs;
+
+  const retry = (j: JobRow) => {
+    if (!live) {
+      setDemoJobs((x) => x.filter((y) => y.id !== j.id));
+      toast.success(`${j.kind} queued again`);
+      return;
+    }
+    setBusy(j.id);
+    authed<{ message?: string }>(`/api/admin/jobs/${encodeURIComponent(j.id)}/retry`, {
+      method: 'POST',
+    }).then(
+      (r) => {
+        setBusy(null);
+        toast.success(r?.message ?? `${j.kind} started again`);
+        failed.reload();
+      },
+      (e: unknown) => {
+        setBusy(null);
+        toast.error(adminErrorMessage(e));
+      },
+    );
+  };
+
   return (
     <Shell title="Failed jobs">
-      <Panel
-        title="Waiting for a person"
-        sub="A paid report that fails is never lost: what was found is saved. Retry runs it again from the saved state."
-        flush
-      >
-        <div className={tableWrap}>
-          <table className="w-full">
-            <thead>
-              <tr>
-                <th className={th}>Job</th>
-                <th className={th}>Reference</th>
-                <th className={th}>Why it failed</th>
-                <th className={`${th} text-right`}>Attempts</th>
-                <th className={th}>Failed</th>
-                <th className={th} />
-              </tr>
-            </thead>
-            <tbody>
-              {jobs.map((j) => (
-                <tr key={j.id} className={rowCls}>
-                  <td className={`${td} font-medium`}>{j.kind}</td>
-                  <td className={`${td} fact text-xs`}>{j.ref}</td>
-                  <td className={`${td} max-w-sm text-muted-foreground`}>{j.reason}</td>
-                  <td className={`${td} tabular text-right`}>{j.attempts}</td>
-                  <td className={`${td} tabular whitespace-nowrap`}>{ago(j.failedAt)}</td>
-                  <td className={`${td} whitespace-nowrap text-right`}>
-                    <Button
-                      variant="plain"
-                      className={btn}
-                      onClick={() => {
-                        setJobs((x) => x.filter((y) => y.id !== j.id));
-                        toast.success(`${j.kind} queued again`);
-                      }}
-                    >
-                      Retry
-                    </Button>{' '}
-                    <Button
-                      variant="plain"
-                      className={btn}
-                      onClick={() => {
-                        setJobs((x) => x.filter((y) => y.id !== j.id));
-                        toast('Dismissed');
-                      }}
-                    >
-                      Dismiss
-                    </Button>
-                  </td>
+      <QueryNotice q={failed} />
+      {(!live || failed.data) && (
+        <Panel
+          title="Waiting for a person"
+          sub="A paid report that fails is never lost: what was found is saved. Retry runs it again from the saved state."
+          flush
+        >
+          <div className={tableWrap}>
+            <table className="w-full">
+              <thead>
+                <tr>
+                  <th className={th}>Job</th>
+                  <th className={th}>Reference</th>
+                  <th className={th}>Why it failed</th>
+                  <th className={`${th} text-right`}>Attempts</th>
+                  <th className={th}>Failed</th>
+                  <th className={th} />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {!jobs.length && (
-            <p className="px-5 pb-5 text-ui text-muted-foreground">
-              No failed jobs. Everything that was started has finished.
-            </p>
-          )}
-        </div>
-      </Panel>
+              </thead>
+              <tbody>
+                {jobs.map((j) => (
+                  <tr key={j.id} className={rowCls}>
+                    <td className={`${td} font-medium`}>{j.kind}</td>
+                    <td className={`${td} fact text-xs`}>{j.ref}</td>
+                    <td className={`${td} max-w-sm text-muted-foreground`}>{j.reason}</td>
+                    <td className={`${td} tabular text-right`}>
+                      {j.attemptsKnown ? j.attempts : '—'}
+                    </td>
+                    <td className={`${td} tabular whitespace-nowrap`}>
+                      {j.failedAt ? ago(j.failedAt, clock) : '—'}
+                    </td>
+                    <td className={`${td} whitespace-nowrap text-right`}>
+                      {j.retryable && (
+                        <Button
+                          variant="plain"
+                          className={btn}
+                          disabled={busy === j.id}
+                          onClick={() => retry(j)}
+                        >
+                          {busy === j.id ? 'Starting' : 'Retry'}
+                        </Button>
+                      )}
+                      {!live && (
+                        <>
+                          {' '}
+                          <Button
+                            variant="plain"
+                            className={btn}
+                            onClick={() => {
+                              setDemoJobs((x) => x.filter((y) => y.id !== j.id));
+                              toast('Dismissed');
+                            }}
+                          >
+                            Dismiss
+                          </Button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!jobs.length && (
+              <p className="px-5 pb-5 text-ui text-muted-foreground">
+                No failed jobs. Everything that was started has finished.
+              </p>
+            )}
+          </div>
+        </Panel>
+      )}
     </Shell>
   );
 }
 
 export function DeliveryView() {
+  const delivery = useAdminQuery<ApiDelivery>('/api/admin/delivery', { refreshMs: REFRESH_MS });
+  const live = delivery.live;
+  const clock = clockOf(live);
+  const channels = live
+    ? delivery.data
+      ? liveDelivery(delivery.data)
+      : []
+    : SEED_DELIVERY.map((c) => ({ ...c, configured: c.sent > 0 }));
   return (
     <Shell title="E-mail and WhatsApp">
+      <QueryNotice q={delivery} />
       <div className="grid gap-4 lg:grid-cols-2">
-        {SEED_DELIVERY.map((c) => {
-          const off = c.sent === 0;
+        {channels.map((c) => {
+          const off = !c.configured;
           return (
             <Panel
               key={c.channel}
@@ -375,28 +619,38 @@ export function DeliveryView() {
             >
               {off ? (
                 <p className="text-ui text-muted-foreground">
-                  WhatsApp needs an approved template and keys from the client. Reports go by e-mail
-                  until then.
+                  {c.channel === 'WhatsApp'
+                    ? 'WhatsApp needs an approved template and keys from the client. Reports go by e-mail until then.'
+                    : 'No mail provider is set on the server, so sign-in codes and reports cannot be e-mailed. See docs/mail-setup.md in the back end.'}
                 </p>
               ) : (
                 <>
-                  <div className="grid grid-cols-3 gap-3">
-                    <Stat label="Sent" value={c.sent} />
+                  <div className={cn('grid gap-3', live ? 'grid-cols-2' : 'grid-cols-3')}>
+                    <Stat label={live ? 'Sent, last attempts' : 'Sent'} value={c.sent} />
                     <Stat label="Failed" value={c.failed} tone={c.failed ? 'warn' : 'good'} />
-                    <Stat label="Average time" value={`${c.avgSeconds} s`} />
+                    {!live && <Stat label="Average time" value={`${c.avgSeconds} s`} />}
                   </div>
                   <ul className="mt-4 divide-y divide-border text-ui">
                     {c.last.map((l, i) => (
                       <li key={i} className="flex items-center gap-3 py-2">
-                        <Badge tone={l.ok ? 'good' : 'warn'}>{l.ok ? 'sent' : 'retried'}</Badge>
+                        <Badge tone={l.ok ? 'good' : 'warn'}>
+                          {l.ok ? 'sent' : live ? 'failed' : 'retried'}
+                        </Badge>
                         <span className="fact text-xs">{l.to}</span>
                         <span className="min-w-0 flex-1 truncate text-muted-foreground">
                           {l.note}
                         </span>
-                        <span className="tabular text-xs text-muted-foreground">{ago(l.at)}</span>
+                        <span className="tabular text-xs text-muted-foreground">
+                          {ago(l.at, clock)}
+                        </span>
                       </li>
                     ))}
                   </ul>
+                  {!c.last.length && (
+                    <p className="mt-4 text-ui text-muted-foreground">
+                      Nothing sent since the server started.
+                    </p>
+                  )}
                 </>
               )}
             </Panel>
