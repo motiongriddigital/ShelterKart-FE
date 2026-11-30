@@ -76,6 +76,41 @@ export function QueryNotice({ q }: { q: AdminQuery<unknown> }): ReactNode | null
   );
 }
 
+/** A screen with no sample data: in the demo it says where the numbers come from instead. */
+export function LiveOnly({ what }: { what: string }) {
+  return (
+    <div className="card-surface p-5">
+      <p className="text-sm font-medium">This screen reads the live server.</p>
+      <p className="mt-1 text-ui text-muted-foreground">
+        The demo has no sample {what}. Sign in with the server&apos;s admin login to see the real
+        numbers.
+      </p>
+    </div>
+  );
+}
+
+/** The frame every console screen uses: the sticky header and a centred body. */
+export function Screen({
+  title,
+  icon,
+  actions,
+  children,
+}: {
+  title: string;
+  icon: LucideIcon;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <PageHeader title={title} icon={icon}>
+        {actions}
+      </PageHeader>
+      <div className="mx-auto max-w-6xl space-y-4 p-6">{children}</div>
+    </div>
+  );
+}
+
 /** The same for the user map: loads the numbers once and shows a loading or an error screen until they are there. */
 export function useGeoGate(title: string, icon: LucideIcon): ReactNode | null {
   const live = useGeoData((s) => s.live);
