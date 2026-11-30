@@ -45,7 +45,9 @@ export async function proxy(req: NextRequest, path = req.nextUrl.pathname): Prom
       if (Array.isArray(value)) value.forEach((v) => out.append(key, v));
       else out.set(key, String(value));
     }
-    return new Response(upstream.data, { status: upstream.status, headers: out });
+    // A 204 or 304 may not carry a body; handing `Response` an empty buffer there throws.
+    const noBody = upstream.status === 204 || upstream.status === 205 || upstream.status === 304;
+    return new Response(noBody ? null : upstream.data, { status: upstream.status, headers: out });
   } catch (e) {
     const timedOut = isAxiosError(e) && e.code === 'ECONNABORTED';
     return unavailable(timedOut ? 504 : 502, 'The server could not be reached.');
