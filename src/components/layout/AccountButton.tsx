@@ -1,22 +1,19 @@
-'use client';
-import { User } from 'lucide-react';
-import { useT } from '@/hooks/useT';
-import { useModalStore } from '@/store/modal';
+import { ShoppingBag } from 'lucide-react';
+import Link from 'next/link';
+import { PURCHASES_PATH } from '@/constants/account';
+import { getT } from '@/i18n/server';
 
-/** Where a returning buyer gets a report back: reports are tied to the payment, not to an account. */
-export function AccountButton() {
-  const t = useT();
-  const open = useModalStore((s) => s.open);
+/** The header's way to the reader's reports; a signed-out visitor is sent to sign-in first, then back. */
+export async function AccountButton() {
+  const t = await getT();
   return (
-    <button
-      type="button"
-      title={t('Restore a purchase')}
-      onClick={() => open('restoreModal')}
-      className="hidden h-11 items-center gap-2 rounded-md border border-cream/30 px-3 text-base font-medium text-cream hover:bg-cream/10 sm:flex"
+    <Link
+      href={PURCHASES_PATH}
+      title={t('My purchases')}
+      className="hidden size-11 items-center justify-center rounded-md border border-cream/30 text-cream hover:bg-cream/10 sm:flex"
     >
-      <User className="size-5" aria-hidden="true" />
-      <span className="hidden xl:inline">{t('My purchases')}</span>
-      <span className="sr-only xl:hidden">{t('Restore a purchase')}</span>
-    </button>
+      <ShoppingBag className="size-5" aria-hidden="true" />
+      <span className="sr-only">{t('My purchases')}</span>
+    </Link>
   );
 }
