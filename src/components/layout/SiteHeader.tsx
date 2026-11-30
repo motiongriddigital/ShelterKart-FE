@@ -5,6 +5,7 @@ import { Logo } from '@/components/ui/Logo';
 import { HEADER_LINKS, RESTORE_LINK } from '@/constants/home';
 import { getT } from '@/i18n/server';
 import { AccountButton } from './AccountButton';
+import { ProfileLink } from './ProfileLink';
 import { NavItem } from './NavItem';
 
 const NAV = 'text-base font-medium text-cream/85 transition-colors hover:text-cream';
@@ -34,6 +35,7 @@ export async function SiteHeader() {
             {t('Check a property')}
           </Link>
           <AccountButton />
+          <ProfileLink />
           <details className="relative lg:hidden">
             <summary
               aria-label={t('Menu')}

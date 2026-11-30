@@ -5,6 +5,7 @@ export type SessionUser = {
   country: string | null;
   language: string | null;
   phone: string | null;
+  emailVerified?: boolean;
   createdAt: string;
 };
 
@@ -28,9 +29,10 @@ export type RequestCodeResult = {
 
 export type VerifyCodeResult = { ok: boolean; isNewUser: boolean; user: SessionUser };
 
+/** `whatsappConsent` must be true whenever a phone number is sent. */
 export type ProfileUpdate = Partial<
   Pick<SessionUser, 'displayName' | 'country' | 'language' | 'phone'>
->;
+> & { whatsappConsent?: boolean };
 
 export type MyReport = {
   ref: string;

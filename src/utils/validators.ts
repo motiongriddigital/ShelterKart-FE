@@ -7,3 +7,5 @@ export const isPaymentId = (v: string) => /^pay_[A-Za-z0-9]{8,30}$/.test(v);
 export const isOneTimeCode = (v: string, length: number) => new RegExp(`^\\d{${length}}$`).test(v);
 /** A page of this site to return to after signing in: starts with a single `/`, never `//` or a full address. */
 export const safeNextPath = (v?: string | null) => (v && /^\/(?![/\\])/.test(v) ? v : undefined);
+/** The profile phone: seven to fifteen digits with an optional leading +, as the server accepts it. */
+export const isProfilePhone = (v: string) => /^\+?\d{7,15}$/.test(stripPhone(v));
