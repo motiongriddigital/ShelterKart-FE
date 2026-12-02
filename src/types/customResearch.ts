@@ -1,7 +1,11 @@
 /** What a research search sends. */
 export type CustomResearchInput = {
   query: string;
-  location: string;
+  /** Only a place the buyer chose. Never a default city. */
+  location?: string;
+  /** The selected country: its name and its ISO code. */
+  market?: string;
+  country?: string;
   tier: 'free';
 };
 
