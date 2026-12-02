@@ -79,3 +79,11 @@ export function groupByCountry(hits: DemoHit[]) {
   });
   return [...groups.entries()].map(([country, items]) => ({ country, items }));
 }
+
+/** The hits in the selected market, and the ones in other markets (offered as "not found here, but exists there"). The demo record's flag is the market code. */
+export function splitByMarket(hits: DemoHit[], market: string) {
+  return {
+    here: hits.filter((h) => h.r.flag.toLowerCase() === market.toLowerCase()),
+    elsewhere: hits.filter((h) => h.r.flag.toLowerCase() !== market.toLowerCase()),
+  };
+}
