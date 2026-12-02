@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft, Download } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/Button';
+import { DownloadButton } from '@/components/ui/DownloadButton';
 import type { PropertyReport } from '@/types/propertyReport';
 
 /** What a reader can do with this report: go back, flag a mistake, keep a copy. */
@@ -15,10 +16,12 @@ export function ReportActions({ report }: { report: PropertyReport }) {
         <Link href="/corrections" className={buttonVariants({ variant: 'outline' })}>
           Report a mistake
         </Link>
-        <a href={`/samples/${report.slug}.pdf`} className={buttonVariants()}>
+        <DownloadButton
+          file={{ href: `/samples/${report.slug}.pdf`, filename: `${report.slug}.pdf` }}
+        >
           <Download aria-hidden="true" />
           Download the PDF
-        </a>
+        </DownloadButton>
       </div>
     </div>
   );

@@ -1,8 +1,10 @@
 'use client';
 import { useCallback } from 'react';
+import { useDownload } from '@/hooks/useDownload';
 import { track } from '@/services/track';
 import { IS_DEMO } from '@/configs/env';
 import { useModalStore } from '@/store/modal';
+import { startDownload } from '@/utils/download';
 
 export const GUIDE_URL = '/guide/index.html';
 const GUIDE_FILENAME = 'ShelterKart-Home-Buying-Guide.pdf';
@@ -12,6 +14,7 @@ const GUIDE_SHARE_TEXT =
 /** The free Home Buying Guide: open it in the reader, download the PDF, or share the question card. */
 export function useGuide() {
   const open = useModalStore((s) => s.open);
+  const download = useDownload();
 
   const openGuide = useCallback(
     (chapter?: string) => {
@@ -21,20 +24,12 @@ export function useGuide() {
     [open],
   );
 
-  const downloadGuide = useCallback(async () => {
-    track('guide_download');
+  // The PDF is for readers who have left their details; the reader itself stays open to everyone.
+  const fetchGuidePdf = useCallback(async () => {
     if (!IS_DEMO) {
       try {
         const r = await fetch('/guide/pdf', { method: 'HEAD' });
-        if (r.ok) {
-          const a = document.createElement('a');
-          a.href = '/guide/pdf';
-          a.download = GUIDE_FILENAME;
-          document.body.append(a);
-          a.click();
-          a.remove();
-          return;
-        }
+        if (r.ok) return startDownload({ href: '/guide/pdf', filename: GUIDE_FILENAME });
       } catch {
         /* fall through to the reader */
       }
@@ -42,6 +37,11 @@ export function useGuide() {
     // The server has no PDF here: open the reader, whose own Print gives the same document.
     openGuide();
   }, [openGuide]);
+
+  const downloadGuide = useCallback(() => {
+    track('guide_download');
+    return download({ href: '/guide/pdf', filename: GUIDE_FILENAME }, fetchGuidePdf);
+  }, [download, fetchGuidePdf]);
 
   const shareHref = useCallback(() => {
     const url = `${window.location.origin}/guide`;

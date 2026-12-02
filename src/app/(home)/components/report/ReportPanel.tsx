@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef } from 'react';
-import { Button, buttonVariants } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
+import { DownloadButton } from '@/components/ui/DownloadButton';
 import { useBuyerCountry } from '@/hooks/useBuyerCountry';
 import { useStartCheckout } from '@/hooks/useCheckout';
 import { useCheckoutStore } from '@/store/checkout';
@@ -58,13 +59,13 @@ export function ReportPanel() {
             </span>
             {view.kind === 'full' && (
               <>
-                <a
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                  href={`/sample-reports/${dossier.pdf}`}
-                  download
+                <DownloadButton
+                  variant="outline"
+                  size="sm"
+                  file={{ href: `/sample-reports/${dossier.pdf}`, filename: dossier.pdf }}
                 >
                   {t('Download PDF')}
-                </a>
+                </DownloadButton>
                 <Button size="sm" variant="outline" onClick={() => openModal('disputeModal')}>
                   {t('Report an inaccuracy')}
                 </Button>
