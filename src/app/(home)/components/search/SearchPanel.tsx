@@ -7,6 +7,9 @@ import { LandPlotArt } from '@/components/illustrations/LandPlotArt';
 import { Button } from '@/components/ui/Button';
 import { IS_DEMO } from '@/configs/env';
 import { useDossierFlow } from '@/hooks/useDossierFlow';
+import { SAMPLE_DOSSIERS } from '@/constants/samples';
+import { usePreferences } from '@/store/preferences';
+import { inMarket } from '@/utils/country';
 import { useOutsideClick } from '@/hooks/useOutsideClick';
 import { useSearch } from '@/hooks/useSearch';
 import { useT } from '@/hooks/useT';
@@ -25,6 +28,8 @@ export function SearchPanel() {
   const { investigate } = useDossierFlow();
   const search = useSearch({ onDossier: investigate });
   const { hide, setQuery, submit } = search;
+  const market = usePreferences((st) => st.market);
+  const example = SAMPLE_DOSSIERS.find((x) => inMarket(x.home, market) && x.home)?.title;
 
   useOutsideClick(cardRef, hide);
 
@@ -59,7 +64,11 @@ export function SearchPanel() {
             type="search"
             id="searchInput"
             enterKeyHint="search"
-            placeholder={t('For example: Hubtown Celeste')}
+            placeholder={
+              example
+                ? t('For example: {name}', { name: example })
+                : t('Type the name of a project or a builder')
+            }
             autoComplete="off"
             value={search.query}
             onChange={(e) => setQuery(e.target.value)}
@@ -99,6 +108,7 @@ export function SearchPanel() {
             onDidYouMean={search.pickDidYouMean}
             onPick={search.showRecord}
             onBack={search.backToResults}
+            onChoose={search.choose}
           />
           <VoicePanel
             panel={voice.panel}

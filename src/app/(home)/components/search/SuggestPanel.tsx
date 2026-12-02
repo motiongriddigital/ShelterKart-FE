@@ -5,6 +5,7 @@ import { useT } from '@/hooks/useT';
 import { groupByCountry } from '@/utils/demoSearch';
 import type { SearchView } from '@/hooks/useSearch';
 import type { DemoHit, DemoRecord } from '@/types/search';
+import type { ChoiceCard } from '@/types/investigate';
 
 type Props = {
   view: SearchView;
@@ -12,6 +13,7 @@ type Props = {
   onDidYouMean: (name: string) => void;
   onPick: (record: DemoRecord, back: DemoHit[]) => void;
   onBack: () => void;
+  onChoose: (card: ChoiceCard) => void;
 };
 
 const ITEM =
@@ -37,7 +39,7 @@ const Line = ({ label, value }: { label: string; value: string }) => (
   </p>
 );
 
-function Body({ view, onDidYouMean, onPick, onBack }: Omit<Props, 'visible'>) {
+function Body({ view, onDidYouMean, onPick, onBack, onChoose }: Omit<Props, 'visible'>) {
   const t = useT();
   switch (view.mode) {
     case 'idle':
@@ -85,6 +87,79 @@ function Body({ view, onDidYouMean, onPick, onBack }: Omit<Props, 'visible'>) {
         </>
       );
     }
+    case 'choices':
+      return (
+        <>
+          <p role="status" className="px-4 py-3 text-base font-semibold text-slate-900">
+            {view.message}
+          </p>
+          {view.cards.length === 0 && (
+            <Hint>
+              {t('Check the spelling, or try a project name or the developer and an area.')}
+            </Hint>
+          )}
+          {view.cards.length > 0 && (
+            <Hint>
+              {view.kind === 'developer'
+                ? t('Choose the company you mean. Nothing is researched until you do.')
+                : t('Is this what you were looking for? Choose one and we will research it.')}
+            </Hint>
+          )}
+          <ul>
+            {view.cards.map((c) => (
+              <li key={c.id} data-card={c.kind} className="border-t border-slate-100 px-4 py-3">
+                <p className="text-base font-bold text-slate-900">{c.name}</p>
+                <p className="text-sm text-slate-700">
+                  {[c.developer, c.city, c.state, c.countryName].filter(Boolean).join(' · ')}
+                </p>
+                <p className="text-sm text-slate-600">
+                  {c.registrationId ? `${t('Registration number')}: ${c.registrationId}` : ''}
+                  {c.registrationId && c.projects != null ? ' · ' : ''}
+                  {c.projects != null ? t('{n} projects', { n: c.projects }) : ''}
+                </p>
+                <p className="text-sm text-slate-600">
+                  {t('Source')}:{' '}
+                  {c.source.url ? (
+                    <a
+                      href={c.source.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-blue-700 underline"
+                    >
+                      {c.source.label}
+                    </a>
+                  ) : (
+                    c.source.label
+                  )}{' '}
+                  ·{' '}
+                  <span
+                    className={
+                      c.confidence === 'high'
+                        ? 'rounded-md bg-emerald-50 px-1.5 py-0.5 font-bold text-emerald-700'
+                        : 'rounded-md bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700'
+                    }
+                  >
+                    {t(
+                      c.confidence === 'high'
+                        ? 'Best match'
+                        : c.confidence === 'medium'
+                          ? 'Possible match'
+                          : 'Weak match',
+                    )}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onChoose(c)}
+                  className="mt-2 rounded-md bg-blue-700 px-3 py-1.5 text-base font-semibold text-white hover:bg-blue-800"
+                >
+                  {t('This is it')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      );
     case 'list':
       return (
         <>
