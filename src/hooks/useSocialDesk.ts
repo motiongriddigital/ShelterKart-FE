@@ -12,6 +12,7 @@ export function useSocialDesk(onMessage: (text: string, bad?: boolean) => void) 
   const [queue, setQueue] = useState<Loose[]>([]);
   const [audit, setAudit] = useState<Loose | null>(null);
   const [unavailable, setUnavailable] = useState('');
+  const [switchedOff, setSwitchedOff] = useState(false);
   const busy = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -20,6 +21,7 @@ export function useSocialDesk(onMessage: (text: string, bad?: boolean) => void) 
       social.queue(auth),
       social.audit(auth),
     ]);
+    setSwitchedOff(s.status === 503);
     if (!s.ok) {
       setUnavailable(
         s.status === 503
@@ -60,6 +62,7 @@ export function useSocialDesk(onMessage: (text: string, bad?: boolean) => void) 
     queue,
     audit,
     unavailable,
+    switchedOff,
     markets,
     paused,
     refresh,

@@ -19,6 +19,17 @@ export function SocialDesk() {
   const live = desk.status?.desk.mode === 'live';
   const [week, setWeek] = useState('');
 
+  // A desk that is switched off has nothing to pause, plan or approve.
+  // Until the server has answered, no panel asks it for anything else.
+  if (desk.switchedOff || (!desk.status && !desk.unavailable))
+    return (
+      <DeskShell title="ShelterKart · Marketing desk" toast={toast}>
+        <p className={dk.muted}>
+          {desk.switchedOff ? 'The marketing desk is not switched on.' : 'Loading…'}
+        </p>
+      </DeskShell>
+    );
+
   return (
     <DeskShell
       title="ShelterKart · Marketing desk"
