@@ -2,11 +2,11 @@
 import { ArrowRight, Mail } from 'lucide-react';
 import { DocumentMark } from '@/components/illustrations/DocumentMark';
 import { Button } from '@/components/ui/Button';
+import { TermsCheckbox } from '@/components/ui/TermsCheckbox';
 import { LOGIN_COPY } from '@/constants/auth';
 import { useLoginForm } from '@/hooks/useLoginForm';
 import { useT } from '@/hooks/useT';
 import { AuthField } from './AuthField';
-import { TermsCheckbox } from './TermsCheckbox';
 
 /** The sign-in card: the e-mail address and the button that sends a code, and the terms box. */
 export function LoginCard({ next }: { next?: string }) {

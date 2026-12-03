@@ -21,7 +21,6 @@ import type {
   InvestigateStart,
   NotFound,
 } from '@/types/investigate';
-import { getAuthSession } from '@/services/auth';
 import { track } from '@/services/track';
 import { RESUME_SEARCH_PATH, signInPath } from '@/constants/auth';
 import type { DemoHit, DemoRecord } from '@/types/search';
@@ -44,7 +43,8 @@ export type SearchView =
     };
 
 // The search box state machine. In demo mode a search matches the illustrative records; live, every search is a real
-// research. A 401 `auth_required` saves the search, opens the sign-in page and runs it again on the way back.
+// research, free and without an account. Only when the server's allowance for a visitor runs out does it answer 401
+// `auth_required`: the search is then saved, the sign-in page opens, and it runs again on the way back.
 type Options = { onDossier?: (id: string) => void };
 
 const demoCard = (r: DemoRecord): ChoiceCard => ({
@@ -119,7 +119,8 @@ export function useSearch({ onDossier }: Options = {}) {
     [market, country, t],
   );
 
-  // The search needs an account: keep what was typed, open the sign-in page, and come back to run it.
+  // The server asked for an account (a visitor's free allowance is used up): keep what was typed, open the sign-in
+  // page, and come back to run it.
   const sendToSignIn = useCallback(
     (q: string) => {
       usePendingSearch.getState().remember({ query: q });
@@ -263,7 +264,7 @@ export function useSearch({ onDossier }: Options = {}) {
     [research, t, sendToSignIn, runInvestigation],
   );
 
-  // The search button. Live, it researches the typed name, after a sign-in if the reader has none.
+  // The search button. Live, it researches the typed name; the server asks for a sign-in only when it must.
   const submit = useCallback(
     async (text?: string) => {
       const q = (text ?? query).trim();
@@ -271,10 +272,6 @@ export function useSearch({ onDossier }: Options = {}) {
       if (text !== undefined) setQuery(text);
       if (!IS_DEMO) {
         if (research.busy) return;
-        // Signed out: go to sign-in now rather than start a search that would be refused. If the check itself fails,
-        // the search starts and the server's 401 does the same.
-        const session = await getAuthSession().catch(() => undefined);
-        if (session && !session.authenticated) return sendToSignIn(q);
         return runResearch(q);
       }
       const dossier = findDossier(q);

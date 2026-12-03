@@ -10,12 +10,14 @@ type Props = {
   wide?: boolean;
   /** Replaces the default panel size and padding (the guide reader fills the screen). */
   panelClassName?: string;
+  /** Extra classes for the heading, for example to centre it. */
+  titleClassName?: string;
   /** Hides the default × button and heading when the content brings its own. */
   bare?: boolean;
   children: ReactNode;
 };
 
-export function Modal({ id, title, wide, panelClassName, bare, children }: Props) {
+export function Modal({ id, title, wide, panelClassName, titleClassName, bare, children }: Props) {
   const isOpen = useModalStore((s) => s.openId === id);
   const close = useModalStore((s) => s.close);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -52,7 +54,10 @@ export function Modal({ id, title, wide, panelClassName, bare, children }: Props
               ×
             </button>
             {title && (
-              <h3 id={`${id}-title`} className="mb-3 pe-8 text-lg font-bold text-slate-900">
+              <h3
+                id={`${id}-title`}
+                className={cn('mb-3 pe-8 text-lg font-bold text-slate-900', titleClassName)}
+              >
                 {title}
               </h3>
             )}

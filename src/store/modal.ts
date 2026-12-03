@@ -9,7 +9,8 @@ export type ModalId =
   | 'disputeModal'
   | 'restoreModal'
   | 'replyModal'
-  | 'payModal';
+  | 'payModal'
+  | 'downloadModal';
 
 type ModalState = {
   openId: ModalId | null;

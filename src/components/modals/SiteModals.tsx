@@ -5,6 +5,7 @@ import { TermsContent } from '@/components/content/TermsContent';
 import { Modal } from '@/components/ui/Modal';
 import { DEFAULT_LANG } from '@/i18n/languages';
 import { getLang, getT } from '@/i18n/server';
+import { DownloadDetailsModal } from './DownloadDetailsModal';
 import { GuideModal } from './GuideModal';
 import { DisputeModal } from './DisputeModal';
 import { PayModal } from './PayModal';
@@ -38,6 +39,7 @@ export async function SiteModals() {
       <GuideModal />
       <PayModal />
       <RestoreModal />
+      <DownloadDetailsModal />
       <DisputeModal />
       <ReplyModal />
       {legal('principlesModal', t('Our Principles'), <PrinciplesContent />)}
