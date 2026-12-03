@@ -110,18 +110,18 @@ export function AdminSidebar() {
       <SidebarHeader className="gap-3 p-3">
         <Link href="/admin" aria-label="ShelterKart Admin, dashboard" className="px-1 pt-0.5">
           <Image
-            src="/logo/shelterkart-lockup.svg"
+            src="/logo/shelterkart-horizontal-navy.svg"
             alt="ShelterKart Admin"
-            width={907}
-            height={211}
+            width={708}
+            height={136}
             priority
             className="h-7 w-auto dark:hidden"
           />
           <Image
-            src="/logo/shelterkart-lockup-on-dark.svg"
+            src="/logo/shelterkart-horizontal-cream.svg"
             alt="ShelterKart Admin"
-            width={907}
-            height={211}
+            width={708}
+            height={136}
             priority
             className="hidden h-7 w-auto dark:block"
           />

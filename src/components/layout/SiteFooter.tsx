@@ -10,7 +10,7 @@ export async function SiteFooter() {
     <footer className="border-t-2 border-gold bg-navy text-cream">
       <div className="mx-auto grid max-w-[1900px] gap-8 px-4 py-10 md:grid-cols-[1.4fr_repeat(3,1fr)] md:px-8 xl:px-12">
         <div>
-          <Logo />
+          <Logo variant="plain" />
           <p className="mt-3 font-display text-lg text-cream">
             {t('The public record, before you commit.')}
           </p>

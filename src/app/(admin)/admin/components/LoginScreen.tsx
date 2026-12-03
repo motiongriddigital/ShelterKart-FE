@@ -15,18 +15,18 @@ export function LoginScreen() {
       <div className="w-full max-w-[380px]">
         <div className="mb-6 flex justify-center">
           <Image
-            src="/logo/shelterkart-lockup.svg"
+            src="/logo/shelterkart-horizontal-navy.svg"
             alt="ShelterKart Admin"
-            width={907}
-            height={211}
+            width={708}
+            height={136}
             priority
             className="h-8 w-auto dark:hidden"
           />
           <Image
-            src="/logo/shelterkart-lockup-on-dark.svg"
+            src="/logo/shelterkart-horizontal-cream.svg"
             alt="ShelterKart Admin"
-            width={907}
-            height={211}
+            width={708}
+            height={136}
             priority
             className="hidden h-8 w-auto dark:block"
           />

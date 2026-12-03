@@ -5,17 +5,17 @@ import { SiteModals } from '@/components/modals/SiteModals';
 import { getT } from '@/i18n/server';
 import { orderedMarkets } from '@/utils/markets';
 import { GuideCard } from './components/guide/GuideCard';
-import { EvidenceStandard } from './components/hero/EvidenceStandard';
+import { Marquee } from './components/hero/Marquee';
 import { Nameplate } from './components/hero/Nameplate';
 import { Plate } from './components/hero/Plate';
+import { Promises } from './components/hero/Promises';
 import { Proposition } from './components/hero/Proposition';
-import { MarketCoverage } from './components/markets/MarketCoverage';
 import { ConsentBanner } from './components/notices/ConsentBanner';
 import { DemoBanner } from './components/notices/DemoBanner';
 import { PageViewTracker } from './components/notices/PageViewTracker';
 import { SearchPanel } from './components/search/SearchPanel';
 
-// The first page, in reading order, all on one navy plate: nameplate, the evidence standard, the country, the search,
+// The first page, in reading order, all on one navy plate: nameplate, the promises, the flag bands, the country and search,
 // the guide, and the proposition. Each part is its own component, fed by constants/home.ts and the hooks beneath it.
 export default async function HomePage() {
   const t = await getT();
@@ -49,8 +49,8 @@ export default async function HomePage() {
       <main>
         <Plate>
           <Nameplate />
-          <EvidenceStandard />
-          <MarketCoverage markets={orderedMarkets()} />
+          <Promises />
+          <Marquee markets={orderedMarkets()} />
           <SearchPanel />
           <GuideCard />
           <Proposition />

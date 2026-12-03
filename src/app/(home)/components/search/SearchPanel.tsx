@@ -1,9 +1,6 @@
 'use client';
 import { useCallback, useRef } from 'react';
 import { Mic, Search } from 'lucide-react';
-import { Decor } from '@/components/illustrations/Decor';
-import { DocumentSealArt } from '@/components/illustrations/DocumentSealArt';
-import { LandPlotArt } from '@/components/illustrations/LandPlotArt';
 import { Button } from '@/components/ui/Button';
 import { IS_DEMO } from '@/configs/env';
 import { useDossierFlow } from '@/hooks/useDossierFlow';
@@ -15,6 +12,8 @@ import { useSearch } from '@/hooks/useSearch';
 import { useT } from '@/hooks/useT';
 import { useVoiceSearch } from '@/hooks/useVoiceSearch';
 import { cn } from '@/utils/cn';
+import { MarketHeader } from '../markets/MarketHeader';
+import { MarketSelect } from '../markets/MarketSelect';
 import { ReportPanel } from '../report/ReportPanel';
 import { SampleLinks } from './SampleLinks';
 import { SuggestPanel } from './SuggestPanel';
@@ -37,60 +36,53 @@ export function SearchPanel() {
   const voice = useVoiceSearch({ onSearch: submit, onEdit: setQuery, focusInput });
 
   return (
-    <section id="search" className="relative scroll-mt-24 px-4 pb-8 md:px-8">
-      <Decor className="start-4 top-16 hidden w-44 lg:block xl:start-12 xl:w-56">
-        <LandPlotArt className="w-full text-cream/15" />
-      </Decor>
-      <Decor className="end-4 top-24 hidden w-40 lg:block xl:end-12 xl:w-52">
-        <DocumentSealArt className="w-full text-cream/15" />
-      </Decor>
+    <section id="search" className="relative scroll-mt-24 px-4 pt-10 pb-8 md:px-8">
       <div
         ref={cardRef}
-        className="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-5 text-center shadow-lg md:p-8"
+        className="mx-auto max-w-[1120px] rounded-lg border border-[#2a3548] bg-[#131c2b] p-4 md:p-6"
       >
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">
-          <label htmlFor="searchInput">{t('Search a property or builder')}</label>
-        </h2>
-        <p className="mx-auto mt-2 max-w-xl text-base leading-relaxed text-slate-700">
-          {t(
-            'Type the name of the project or the builder. You can also speak, or paste a RERA number.',
-          )}
-        </p>
+        <MarketHeader />
+        <label htmlFor="searchInput" className="sr-only">
+          {t('Search a property or builder')}
+        </label>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 p-1.5 focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/25 sm:flex-nowrap">
-          <Search className="ms-2 size-5 shrink-0 text-slate-600" aria-hidden="true" />
-          <input
-            ref={inputRef}
-            type="search"
-            id="searchInput"
-            enterKeyHint="search"
-            placeholder={
-              example
-                ? t('For example: {name}', { name: example })
-                : t('Type the name of a project or a builder')
-            }
-            autoComplete="off"
-            value={search.query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && submit()}
-            className="min-w-0 flex-1 bg-transparent px-1 py-3 text-lg text-slate-900 outline-none placeholder:text-slate-500"
-          />
-          <button
-            type="button"
-            aria-label={t('Speak your search')}
-            title={t('Speak your search')}
-            aria-pressed={voice.listening}
-            onClick={voice.toggle}
-            className={cn(
-              'flex h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-base font-medium text-slate-700 hover:bg-white',
-              voice.listening && 'bg-rose-50 text-rose-600',
-            )}
-          >
-            <Mic className="size-5" aria-hidden="true" />
-            <span className="hidden sm:inline">{t('Speak')}</span>
-          </button>
+        <div className="mt-4 flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <MarketSelect />
+          <div className="flex min-w-0 flex-1 basis-full items-center gap-1 rounded-md border border-[#2a3548] bg-[#0b111b] p-1 focus-within:border-[#d4a853] sm:basis-0">
+            <Search className="ms-2 size-5 shrink-0 text-[#f8fafc]" aria-hidden="true" />
+            <input
+              ref={inputRef}
+              type="search"
+              id="searchInput"
+              enterKeyHint="search"
+              placeholder={
+                example
+                  ? t('For example: {name}', { name: example })
+                  : t('Type the name of a project or a builder')
+              }
+              autoComplete="off"
+              value={search.query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && submit()}
+              className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-lg text-[#f8fafc] outline-none placeholder:text-[#f8fafc]/60"
+            />
+            <button
+              type="button"
+              aria-label={t('Speak your search')}
+              title={t('Speak your search')}
+              aria-pressed={voice.listening}
+              onClick={voice.toggle}
+              className={cn(
+                'flex h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-base font-medium text-[#f8fafc] hover:bg-[#1a2538]',
+                voice.listening && 'bg-rose-950 text-rose-300',
+              )}
+            >
+              <Mic className="size-5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('Speak')}</span>
+            </button>
+          </div>
           <Button
-            variant="dark"
+            variant="gold"
             size="lg"
             onClick={() => submit()}
             disabled={search.researching}
@@ -119,7 +111,7 @@ export function SearchPanel() {
           />
         </div>
 
-        <p className="mt-3 text-start text-base text-slate-700">
+        <p className="mt-3 text-start text-base text-[#f8fafc]">
           {t('Searching is free. You only pay if you choose to unlock the full report.')}
         </p>
 

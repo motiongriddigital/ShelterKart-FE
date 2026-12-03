@@ -26,13 +26,13 @@ export function LanguageSelect() {
 
   return (
     <div className="flex flex-col items-start gap-2 md:items-end">
-      <label className="flex items-center gap-2 text-base text-cream/80">
-        <Languages className="size-5 text-gold" aria-hidden="true" />
+      <label className="flex items-center gap-2 text-base text-[#f8fafc]">
+        <Languages className="size-5 text-[#d4a853]" aria-hidden="true" />
         {t('Language')}
         <Select
           value={lang}
           onChange={(e) => setLanguage(e.target.value as LangCode)}
-          className="w-auto py-1.5 text-base text-slate-900"
+          className="h-11 w-auto border-[#2a3548] bg-[#131c2b] py-1.5 text-base text-[#f8fafc]"
         >
           {LANGUAGES.map((l) => (
             <option key={l.code} value={l.code}>
@@ -51,10 +51,10 @@ export function LanguageSelect() {
               lang={c}
               aria-pressed={c === lang}
               onClick={() => setLanguage(c)}
-              className={`rounded-full border px-2.5 py-0.5 text-sm font-medium ${
+              className={`min-h-11 rounded-md border px-3 text-base font-medium ${
                 c === lang
-                  ? 'border-gold bg-cream/10 text-cream'
-                  : 'border-cream/25 text-cream/80 hover:bg-cream/10'
+                  ? 'border-[#d4a853] bg-[#1a2538] text-[#f8fafc]'
+                  : 'border-[#2a3548] text-[#f8fafc] hover:border-[#d4a853]'
               }`}
             >
               {langInfo(c).native}
@@ -64,12 +64,12 @@ export function LanguageSelect() {
       )}
 
       {lang !== DEFAULT_LANG && (
-        <p role="status" className="max-w-sm text-base leading-snug text-cream/75 md:text-end">
+        <p role="status" className="max-w-sm text-base leading-normal text-[#f8fafc] md:text-end">
           {said}{' '}
           <button
             type="button"
             onClick={() => setLanguage(DEFAULT_LANG)}
-            className="font-semibold text-gold underline"
+            className="min-h-11 font-semibold text-[#d4a853] underline"
           >
             {t('Show English')}
           </button>
