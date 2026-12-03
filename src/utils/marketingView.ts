@@ -36,38 +36,38 @@ const channels = (o?: Record<string, number>) =>
     .join(', ');
 
 /** The seven weekly measures for one market: [label, value, last week's value, detail, target]. */
-export function measureRows(m: Loose, last: Loose, targets: Loose = {}) {
+export function measureRows(m: Loose, last: Loose, targets?: Loose | null) {
   return [
     {
       label: 'Visits',
       value: m.visits,
       prev: last.visits,
       detail: channels(m.visitsByChannel) || 'No visits yet',
-      target: targets.visits,
+      target: targets?.visits,
     },
     {
       label: 'Previews per 100 visits',
       value: m.previewsPer100,
       prev: last.previewsPer100,
-      target: targets.previewsPer100,
+      target: targets?.previewsPer100,
     },
     {
       label: 'Shares per 100 visits',
       value: m.sharesPer100,
       prev: last.sharesPer100,
-      target: targets.sharesPer100,
+      target: targets?.sharesPer100,
     },
     {
       label: '"Ask us to check" requests',
       value: m.checkRequests,
       prev: last.checkRequests,
-      target: targets.checkRequests,
+      target: targets?.checkRequests,
     },
     {
       label: 'Paid reports and revenue',
       value: m.paid,
       prev: last.paid,
-      target: targets.paid,
+      target: targets?.paid,
       detail:
         money(m.revenue) + (channels(m.paidByChannel) ? `; via ${channels(m.paidByChannel)}` : ''),
     },

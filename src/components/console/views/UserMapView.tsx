@@ -180,7 +180,8 @@ export function UserMapView({ country }: { country?: string }) {
     const lo = Math.min(...stats.map((c) => value(c, metric)));
     return new Map(
       stats.map((c) => {
-        const t = hi === lo ? 1 : (value(c, metric) - lo) / (hi - lo);
+        // Nobody anywhere is the lightest shade, not the darkest.
+        const t = hi === lo ? Number(hi > 0) : (value(c, metric) - lo) / (hi - lo);
         return [
           c.code,
           `color-mix(in oklab, var(--signal) ${Math.round(22 + Math.sqrt(t) * 70)}%, var(--card))`,
@@ -235,12 +236,16 @@ export function UserMapView({ country }: { country?: string }) {
           <Stat
             label="Paid reports"
             value={totalPaid.toLocaleString('en-IN')}
-            sub={`${((100 * totalPaid) / totalUsers).toFixed(1)}% of users bought`}
+            sub={
+              totalUsers
+                ? `${((100 * totalPaid) / totalUsers).toFixed(1)}% of users bought`
+                : undefined
+            }
           />
           <Stat
             label={`Top ${METRICS.find((m) => m.id === metric)?.label.toLowerCase()}`}
-            value={top.name}
-            sub={show(top, metric)}
+            value={value(top, metric) ? top.name : '—'}
+            sub={value(top, metric) ? show(top, metric) : 'Nothing yet'}
           />
         </div>
 
@@ -426,10 +431,15 @@ export function UserMapView({ country }: { country?: string }) {
                   ['New this week', `+${selected.newThisWeek}`],
                   ['Paid reports', String(selected.paid)],
                   ['Bought, of users', `${(selected.conversion * 100).toFixed(1)}%`],
-                  ['Share of all users', `${((100 * selected.users) / totalUsers).toFixed(1)}%`],
+                  [
+                    'Share of all users',
+                    totalUsers ? `${((100 * selected.users) / totalUsers).toFixed(1)}%` : '—',
+                  ],
                   [
                     'Rank by users',
-                    `${[...stats].sort((a, b) => b.users - a.users).findIndex((c) => c.code === selected.code) + 1} of 36`,
+                    selected.users
+                      ? `${[...stats].sort((a, b) => b.users - a.users).findIndex((c) => c.code === selected.code) + 1} of 36`
+                      : '—',
                   ],
                 ].map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-3 border-b border-border pb-2">
@@ -468,7 +478,11 @@ export function UserMapView({ country }: { country?: string }) {
           )}
         </div>
 
-        <Panel title="All 36 countries" sub="Seed numbers until the user data is connected." flush>
+        <Panel
+          title="All 36 countries"
+          sub={live ? undefined : 'Seed numbers until the user data is connected.'}
+          flush
+        >
           <div className={tableWrap}>
             <table className="w-full">
               <thead>

@@ -3,19 +3,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Activity,
-  Check,
-  LogOut,
-  Monitor,
-  Moon,
-  Search,
-  Settings2,
-  Sun,
-  UserRound,
-  X,
-} from 'lucide-react';
+import { Activity, Check, LogOut, Monitor, Moon, Search, Settings2, Sun, X } from 'lucide-react';
 import { ADMIN_NAV, HEALTH_HREF, type AdminNavSection } from '@/constants/adminNav';
+import { useDeskSwitchedOff } from '@/hooks/useDeskSwitchedOff';
 import { useAdminSession } from '@/store/adminSession';
 import { useAdminTheme } from '@/store/adminTheme';
 import { cn } from '@/utils/cn';
@@ -61,16 +51,21 @@ const linkIcon = (active: boolean) =>
       : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground',
   );
 
-function filterNav(query: string): AdminNavSection[] {
+function filterNav(query: string, deskOff: boolean): AdminNavSection[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!terms.length) return ADMIN_NAV;
-  return ADMIN_NAV.map((section) => ({
-    ...section,
-    items: section.items.filter((i) => {
-      const hay = `${i.label} ${i.keywords} ${section.label}`.toLowerCase();
-      return terms.every((t) => hay.includes(t));
-    }),
-  })).filter((section) => section.items.length);
+  const nav = deskOff
+    ? ADMIN_NAV.map((s) => ({ ...s, items: s.items.filter((i) => i.slug !== 'social') }))
+    : ADMIN_NAV;
+  if (!terms.length) return nav;
+  return nav
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((i) => {
+        const hay = `${i.label} ${i.keywords} ${section.label}`.toLowerCase();
+        return terms.every((t) => hay.includes(t));
+      }),
+    }))
+    .filter((section) => section.items.length);
 }
 
 export function AdminSidebar() {
@@ -83,7 +78,8 @@ export function AdminSidebar() {
   const setTheme = useAdminTheme((s) => s.setMode);
   const [query, setQuery] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const groups = useMemo(() => filterNav(query), [query]);
+  const deskOff = useDeskSwitchedOff();
+  const groups = useMemo(() => filterNav(query, deskOff), [query, deskOff]);
   const first = groups[0]?.items[0];
 
   useEffect(() => {
@@ -236,10 +232,6 @@ export function AdminSidebar() {
                 </span>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => router.push('/admin/settings/account')}>
-                <UserRound strokeWidth={1.75} />
-                Account
-              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => router.push('/admin/settings')}>
                 <Settings2 strokeWidth={1.75} />
                 Settings

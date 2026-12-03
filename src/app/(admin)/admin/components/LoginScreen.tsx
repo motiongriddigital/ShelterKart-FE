@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { useAdminLogin } from '@/hooks/useAdminLogin';
+import { IS_DEMO } from '@/configs/env';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/console/ui/input';
 
@@ -93,22 +94,25 @@ export function LoginScreen() {
           </Button>
         </form>
 
-        <div className="mt-4 rounded-xl border border-border bg-panel p-4">
-          <p className="text-sm font-medium">No server connected?</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Open the demo: simulated visitor traffic computed by the real analytics code, and the
-            five real sample reports. No sign-in is needed.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            type="button"
-            onClick={openDemo}
-            className="pressable mt-3 bg-card"
-          >
-            Open the demo dashboard
-          </Button>
-        </div>
+        {/* The live site never offers made-up numbers. */}
+        {IS_DEMO && (
+          <div className="mt-4 rounded-xl border border-border bg-panel p-4">
+            <p className="text-sm font-medium">No server connected?</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Open the demo: simulated visitor traffic computed by the real analytics code, and the
+              five real sample reports. No sign-in is needed.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={openDemo}
+              className="pressable mt-3 bg-card"
+            >
+              Open the demo dashboard
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

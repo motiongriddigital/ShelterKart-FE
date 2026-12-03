@@ -42,7 +42,6 @@ export const PANELS: Record<string, PanelConfig> = {
     groups: [
       {
         items: [
-          view('roadmap', 'Roadmap'),
           view('funnel', 'Preview to paid'),
           view('drop-offs', 'Where people leave'),
           view('cohorts', 'Free and paying users'),
@@ -104,11 +103,7 @@ export const PANELS: Record<string, PanelConfig> = {
     groups: [
       {
         label: 'Personal',
-        items: [
-          view('account', 'Account'),
-          view('appearance', 'Appearance'),
-          view('notifications', 'Notifications'),
-        ],
+        items: [view('appearance', 'Appearance')],
       },
       {
         label: 'Database backups',
@@ -119,7 +114,6 @@ export const PANELS: Record<string, PanelConfig> = {
           view('backup-restore', 'Restore'),
         ],
       },
-      { label: 'Security', items: [view('admin-access', 'Admin sign-in')] },
     ],
   },
   users: {
